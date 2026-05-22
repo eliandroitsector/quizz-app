@@ -1,0 +1,59 @@
+﻿@page "/"
+@using QuizMaster.Core.Entities
+@using QuizMaster.Core.Services
+@inject IQuizService QuizService
+
+<h1>QuizMaster</h1>
+<p>Choose a quiz to play!</p>
+
+@if (quizzes != null && quizzes.Any())
+{
+    <div class="quiz-filter">
+        <label>Filter by category:</label>
+        <select @onchange="FilterChanged">
+            <option value="">All</option>
+            @foreach (var cat in categories)
+            {
+                <option value="@cat">@cat</option>
+            }
+        </select>
+    </div>
+
+    <div class="quiz-grid">
+        @foreach (var quiz in filteredQuizzes)
+        {
+            <div class="quiz-card">
+                <h3>@quiz.Title</h3>
+                <p>@quiz.Description</p>
+                <span class="category-badge">@quiz.Category</span>
+                <a href="/quiz/@quiz.Id" class="btn-primary">View Quiz</a>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <p>No quizzes available yet.</p>
+}
+
+@code {
+    private List<Quiz>? quizzes;
+    private List<Quiz> filteredQuizzes = new();
+    private List<string> categories = new();
+    private string selectedCategory = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        quizzes = await QuizService.GetPublishedQuizzesAsync();
+        categories = quizzes.Select(q => q.Category).Distinct().OrderBy(cat => cat).ToList();
+        filteredQuizzes = quizzes;
+    }
+
+    private void FilterChanged(ChangeEventArgs e)
+    {
+        selectedCategory = e.Value?.ToString() ?? string.Empty;
+        filteredQuizzes = string.IsNullOrEmpty(selectedCategory)
+            ? quizzes ?? new List<Quiz>()
+            : quizzes?.Where(q => q.Category == selectedCategory).ToList() ?? new List<Quiz>();
+    }
+}

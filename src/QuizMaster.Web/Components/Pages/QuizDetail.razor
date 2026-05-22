@@ -1,0 +1,35 @@
+@page "/quiz/{Id:int}"
+@using QuizMaster.Core.Entities
+@using QuizMaster.Core.Services
+@inject IQuizService QuizService
+
+@if (quiz != null)
+{
+    <h1>@quiz.Title</h1>
+    <p>@quiz.Description</p>
+    <p><strong>Category:</strong> @quiz.Category</p>
+    <p><strong>Questions:</strong> @quiz.Questions.Count</p>
+    <p><strong>Created:</strong> @quiz.CreatedAt.ToString("MMMM dd, yyyy")</p>
+
+    <div class="quiz-actions">
+        <a href="/quiz/play/@quiz.Id" class="btn-primary">Start Quiz</a>
+        <a href="/quiz/@quiz.Id/leaderboard" class="btn-secondary">View Leaderboard</a>
+    </div>
+}
+else if (loaded)
+{
+    <p>Quiz not found.</p>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Quiz? quiz;
+    private bool loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        quiz = await QuizService.GetQuizByIdAsync(Id);
+        loaded = true;
+    }
+}

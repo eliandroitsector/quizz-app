@@ -1,0 +1,108 @@
+@page "/quiz/edit/{Id:int?}"
+@rendermode InteractiveServer
+@using QuizMaster.Core.Entities
+@using QuizMaster.Core.Services
+@inject IQuizService QuizService
+@inject NavigationManager Navigation
+
+<h1>@(Id.HasValue ? "Edit Quiz" : "Create Quiz")</h1>
+
+<EditForm Model="quiz" OnValidSubmit="SaveQuiz" FormName="quizForm">
+    <div class="form-group">
+        <label>Title</label>
+        <InputText @bind-Value="quiz.Title" class="form-control" />
+    </div>
+    <div class="form-group">
+        <label>Description</label>
+        <InputTextArea @bind-Value="quiz.Description" class="form-control" />
+    </div>
+    <div class="form-group">
+        <label>Category</label>
+        <InputText @bind-Value="quiz.Category" class="form-control" />
+    </div>
+    <div class="form-group">
+        <label>
+            <InputCheckbox @bind-Value="quiz.IsPublished" />
+            Published
+        </label>
+    </div>
+
+    <h3>Questions</h3>
+    @for (var i = 0; i < quiz.Questions.Count; i++)
+    {
+        var idx = i;
+        <div class="question-card">
+            <div class="form-group">
+                <label>Question @(idx + 1)</label>
+                <InputText @bind-Value="quiz.Questions[idx].Text" class="form-control" />
+            </div>
+            <div class="form-group">
+                <label>Points</label>
+                <InputNumber @bind-Value="quiz.Questions[idx].Points" class="form-control" />
+            </div>
+            <button type="button" class="btn-danger" @onclick="() => RemoveQuestion(idx)">Remove</button>
+        </div>
+    }
+    <button type="button" class="btn-secondary" @onclick="AddQuestion">Add Question</button>
+
+    <div class="form-actions">
+        <button type="submit" class="btn-primary">Save Quiz</button>
+    </div>
+</EditForm>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private Quiz quiz = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue)
+        {
+            var existing = await QuizService.GetQuizByIdAsync(Id.Value);
+            if (existing != null)
+            {
+                quiz = existing;
+            }
+        }
+    }
+
+    private void AddQuestion()
+    {
+        quiz.Questions.Add(new Question
+        {
+            Order = quiz.Questions.Count + 1,
+            Points = 10,
+            Type = QuestionType.MultipleChoice
+        });
+    }
+
+    private void RemoveQuestion(int index)
+    {
+        quiz.Questions.RemoveAt(index);
+
+        for (var i = 0; i < quiz.Questions.Count; i++)
+        {
+            quiz.Questions[i].Order = i + 1;
+        }
+    }
+
+    private async Task SaveQuiz()
+    {
+        for (var i = 0; i < quiz.Questions.Count; i++)
+        {
+            quiz.Questions[i].Order = i + 1;
+        }
+
+        if (Id.HasValue)
+        {
+            await QuizService.UpdateQuizAsync(quiz);
+        }
+        else
+        {
+            quiz = await QuizService.CreateQuizAsync(quiz);
+        }
+
+        Navigation.NavigateTo($"/quiz/{quiz.Id}");
+    }
+}
