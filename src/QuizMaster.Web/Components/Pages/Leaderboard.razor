@@ -1,0 +1,64 @@
+@page "/quiz/{Id:int}/leaderboard"
+@using QuizMaster.Core.Entities
+@using QuizMaster.Core.Services
+@inject IQuizService QuizService
+
+<h1>Leaderboard</h1>
+
+@if (quiz != null)
+{
+    <h2>@quiz.Title</h2>
+
+    @if (scores.Any())
+    {
+        <table class="leaderboard-table">
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Player</th>
+                    <th>Score</th>
+                    <th>Time (s)</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < scores.Count; i++)
+                {
+                    var score = scores[i];
+                    <tr class="@(i < 3 ? "top-three" : string.Empty)">
+                        <td>@(i + 1)</td>
+                        <td>@score.PlayerName</td>
+                        <td>@score.Score</td>
+                        <td>@score.TimeTaken</td>
+                        <td>@score.CompletedAt.ToString("MMM dd, yyyy")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <p>No scores yet. Be the first to play!</p>
+    }
+}
+else if (loaded)
+{
+    <p>Quiz not found.</p>
+}
+
+<a href="/quiz/@Id" class="btn-secondary">Back to Quiz</a>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Quiz? quiz;
+    private List<PlayerScore> scores = new();
+    private bool loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        quiz = await QuizService.GetQuizByIdAsync(Id);
+        scores = await QuizService.GetLeaderboardAsync(Id);
+        loaded = true;
+    }
+}

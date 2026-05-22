@@ -1,0 +1,125 @@
+@page "/quiz/play/{Id:int}"
+@rendermode InteractiveServer
+@using QuizMaster.Core.Entities
+@using QuizMaster.Core.Services
+@inject IQuizService QuizService
+@inject IScoringService ScoringService
+
+<h1>Playing: @quiz?.Title</h1>
+
+@if (completed)
+{
+    <div class="score-result">
+        <h2>Quiz Complete!</h2>
+        <p><strong>Player:</strong> @playerName</p>
+        <p><strong>Score:</strong> @result!.Score / @totalPoints</p>
+        <p><strong>Time:</strong> @result.TimeTaken seconds</p>
+        <a href="/quiz/@Id/leaderboard" class="btn-primary">View Leaderboard</a>
+    </div>
+}
+else if (quiz != null && questions.Any())
+{
+    @if (!started)
+    {
+        <div class="form-group">
+            <label>Enter your name:</label>
+            <input @bind="playerName" class="form-control" placeholder="Your name" />
+            <button class="btn-primary" @onclick="StartQuiz" disabled="@string.IsNullOrWhiteSpace(playerName)">Start</button>
+        </div>
+    }
+    else
+    {
+        var question = questions[currentIndex];
+        <div class="question-container">
+            <p class="question-progress">Question @(currentIndex + 1) of @questions.Count</p>
+            <h3>@question.Text</h3>
+            <p>Points: @question.Points</p>
+
+            <div class="answers-list">
+                @foreach (var answer in question.Answers.OrderBy(a => a.Order))
+                {
+                    <label class="answer-option">
+                        <input type="radio"
+                               name="answer-@question.Id"
+                               checked="@(selectedAnswers.ContainsKey(question.Id) && selectedAnswers[question.Id] == answer.Id)"
+                               @onchange="() => SelectAnswer(question.Id, answer.Id)" />
+                        @answer.Text
+                    </label>
+                }
+            </div>
+
+            <div class="nav-buttons">
+                @if (currentIndex > 0)
+                {
+                    <button class="btn-secondary" @onclick="Previous">Previous</button>
+                }
+                @if (currentIndex < questions.Count - 1)
+                {
+                    <button class="btn-primary" @onclick="Next">Next</button>
+                }
+                else
+                {
+                    <button class="btn-primary" @onclick="Submit">Submit</button>
+                }
+            </div>
+        </div>
+    }
+}
+else if (loaded)
+{
+    <p>Quiz not found or has no questions.</p>
+}
+else
+{
+    <p>Loading quiz...</p>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Quiz? quiz;
+    private List<Question> questions = new();
+    private Dictionary<int, int> selectedAnswers = new();
+    private int currentIndex;
+    private string playerName = string.Empty;
+    private bool started;
+    private bool completed;
+    private bool loaded;
+    private PlayerScore? result;
+    private int totalPoints;
+    private DateTime startTime;
+
+    protected override async Task OnInitializedAsync()
+    {
+        quiz = await QuizService.GetQuizByIdAsync(Id);
+        if (quiz != null)
+        {
+            questions = quiz.Questions.OrderBy(q => q.Order).ToList();
+            totalPoints = questions.Sum(q => q.Points);
+        }
+
+        loaded = true;
+    }
+
+    private void StartQuiz()
+    {
+        started = true;
+        startTime = DateTime.UtcNow;
+    }
+
+    private void SelectAnswer(int questionId, int answerId)
+    {
+        selectedAnswers[questionId] = answerId;
+    }
+
+    private void Next() => currentIndex++;
+
+    private void Previous() => currentIndex--;
+
+    private async Task Submit()
+    {
+        var timeTaken = (int)(DateTime.UtcNow - startTime).TotalSeconds;
+        result = await ScoringService.SubmitAnswersAsync(Id, playerName, selectedAnswers, timeTaken);
+        completed = true;
+    }
+}
